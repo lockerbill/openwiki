@@ -42,7 +42,7 @@ Model creation branches by provider in `src/agent/index.ts` (`createModel`):
 
 - **anthropic** → `ChatAnthropic` with the Anthropic API key.
 - **openrouter** → `ChatOpenRouter` with `route: "fallback"` and a list of fallback models.
-- **baseten / fireworks / openai** → `ChatOpenAI` with the provider's API key and optional custom `baseURL` from `PROVIDER_CONFIGS`.
+- **baseten / fireworks / openai / local** → `ChatOpenAI` with the provider's API key and a `baseURL` resolved by `resolveProviderBaseURL()`. For **local** (any OpenAI-compatible server such as Ollama, LM Studio, llama.cpp, or vLLM), the base URL comes from `OPENWIKI_BASE_URL` (default `http://localhost:11434/v1`) and the API key is optional — a placeholder is sent when `LOCAL_API_KEY` is unset.
 
 ### DeepAgents backend
 

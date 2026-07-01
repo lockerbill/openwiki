@@ -70,6 +70,28 @@ These configuration options and secrets will be saved to `~/.openwiki/.env` on y
 
 ## Customizing
 
-OpenWiki supports OpenRouter, Fireworks, Baseten, OpenAI and Anthropic out of the box. By default, there are a few models pre-defined (GLM 5.2, Kimi K2.6, Sonnet 5, etc) but for each inference provider, OpenWiki will allow you to specify your own custom model ID.
+OpenWiki supports OpenRouter, Fireworks, Baseten, OpenAI, Anthropic, and a Local (OpenAI-compatible) provider out of the box. By default, there are a few models pre-defined (GLM 5.2, Kimi K2.6, Sonnet 5, etc) but for each inference provider, OpenWiki will allow you to specify your own custom model ID.
 
 If there's an inference provider or model you'd like to see added, please open a PR!
+
+## Running a local model
+
+OpenWiki can talk to any server that exposes an OpenAI-compatible `/v1` API, including [Ollama](https://ollama.com), [LM Studio](https://lmstudio.ai), [llama.cpp](https://github.com/ggml-org/llama.cpp) (`llama-server`), and [vLLM](https://github.com/vllm-project/vllm).
+
+Choose the **Local (OpenAI-compatible)** provider during setup (or run `openwiki` and use `/provider local`). OpenWiki then asks for:
+
+- **Base URL** — the server's OpenAI-compatible endpoint. Defaults to Ollama's `http://localhost:11434/v1`. Use `http://localhost:1234/v1` for LM Studio, `http://localhost:8080/v1` for `llama-server`, `http://localhost:8000/v1` for vLLM, etc. Stored in `OPENWIKI_BASE_URL`.
+- **Model** — the model name your server serves (for example `qwen2.5-coder`, `llama3.1`, or `gpt-oss` for Ollama). Pick a preset or enter a custom model ID.
+
+No API key is required for local servers. If your server enforces one (for example vLLM started with `--api-key`), set `LOCAL_API_KEY` in `~/.openwiki/.env`.
+
+For example, with Ollama:
+
+```sh
+ollama pull qwen2.5-coder
+openwiki --init
+```
+
+Then select **Local (OpenAI-compatible)**, keep the default base URL, and choose the `qwen2.5-coder` model.
+
+> Documentation generation is agentic and tool-heavy, so results depend heavily on the local model's tool-calling ability. Larger instruction-tuned coding models give the best results.

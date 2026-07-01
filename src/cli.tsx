@@ -33,10 +33,12 @@ import {
   getProviderApiKeyEnvKey,
   getProviderLabel,
   getProviderModelOptions,
+  isProviderApiKeyOptional,
   isValidModelId,
   normalizeModelId,
   normalizeProvider,
   OPENAI_API_KEY_ENV_KEY,
+  OPENWIKI_BASE_URL_ENV_KEY,
   OPENWIKI_PROVIDER_ENV_KEY,
   OPENWIKI_MODEL_ID_ENV_KEY,
   OPENROUTER_API_KEY_ENV_KEY,
@@ -241,7 +243,11 @@ function App({ command }: AppProps) {
 
     const apiKeyEnvKey = getProviderApiKeyEnvKey(sessionProvider);
 
-    if (!process.env[apiKeyEnvKey] && !process.stdin.isTTY) {
+    if (
+      !isProviderApiKeyOptional(sessionProvider) &&
+      !process.env[apiKeyEnvKey] &&
+      !process.stdin.isTTY
+    ) {
       setRunState({
         status: "error",
         message: `${apiKeyEnvKey} is required. Run openwiki in an interactive terminal to save credentials.`,
@@ -1506,7 +1512,7 @@ function ChatInput({
 
     if (provider === null) {
       setError(
-        "Enter a valid provider: openrouter, baseten, fireworks, openai, or anthropic.",
+        `Enter a valid provider: ${SELECTABLE_OPENWIKI_PROVIDERS.join(", ")}.`,
       );
       return;
     }
@@ -1521,7 +1527,11 @@ function ChatInput({
       setNotice(
         `Provider switched to ${getProviderLabel(provider)} with model ${getDefaultModelId(
           provider,
-        )}. Ensure ${getProviderApiKeyEnvKey(provider)} is set.`,
+        )}. ${
+          isProviderApiKeyOptional(provider)
+            ? `Set ${OPENWIKI_BASE_URL_ENV_KEY} to your local server if it is not the default.`
+            : `Ensure ${getProviderApiKeyEnvKey(provider)} is set.`
+        }`,
       );
     } catch (saveError) {
       setError(
@@ -3122,7 +3132,7 @@ function resolveStartupCommand(command: CliCommand): CliCommand {
     const apiKeyEnvKey = getProviderApiKeyEnvKey(provider);
     const hasProviderKey = Boolean(process.env[apiKeyEnvKey]);
 
-    if (!hasProviderKey) {
+    if (!hasProviderKey && !isProviderApiKeyOptional(provider)) {
       return {
         kind: "error",
         exitCode: 1,

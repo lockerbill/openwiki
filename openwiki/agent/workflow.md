@@ -7,7 +7,7 @@ The documentation agent is implemented in `src/agent/`. It takes a command (`cha
 `src/agent/index.ts` follows this sequence for non-chat runs:
 
 1. Load `~/.openwiki/.env` into `process.env`.
-2. Resolve the provider via `resolveConfiguredProvider()` and ensure the provider's API key exists.
+2. Resolve the provider via `resolveConfiguredProvider()` and ensure the provider's API key exists (skipped for providers whose API key is optional, such as `local`).
 3. Resolve the model ID from CLI input, `OPENWIKI_MODEL_ID`, or the provider's default model.
 4. Create a run context from Git state and prior update metadata.
 5. Snapshot the current `openwiki/` content hash (before the run).
@@ -25,7 +25,7 @@ Chat runs skip metadata writes entirely.
 
 - **anthropic**: `new ChatAnthropic(modelId, { apiKey })` — uses `@langchain/anthropic` directly.
 - **openrouter**: `new ChatOpenRouter({ apiKey, baseURL, model, models, route: "fallback", siteName: "OpenWiki" })` — passes a fallback model list so OpenRouter can route around server-side failures.
-- **baseten / fireworks / openai**: `new ChatOpenAI({ apiKey, configuration: { baseURL? }, model })` — OpenAI-compatible clients using the provider's custom base URL when configured.
+- **baseten / fireworks / openai / local**: `new ChatOpenAI({ apiKey, configuration: { baseURL? }, model })` — OpenAI-compatible clients using the base URL from `resolveProviderBaseURL()` when configured. The **local** provider targets any OpenAI-compatible server (Ollama, LM Studio, llama.cpp, vLLM); its base URL is read from `OPENWIKI_BASE_URL` (default `http://localhost:11434/v1`) and its API key is optional, so a placeholder key is sent when `LOCAL_API_KEY` is unset.
 
 ## Prompting strategy
 

@@ -20,17 +20,21 @@ import {
   FIREWORKS_API_KEY_ENV_KEY,
   getDefaultModelId,
   getProviderApiKeyEnvKey,
-  getProviderConfig,
   getProviderLabel,
+  isProviderApiKeyOptional,
   isValidModelId,
+  LOCAL_API_KEY_ENV_KEY,
+  LOCAL_PROVIDER_PLACEHOLDER_API_KEY,
   normalizeModelId,
   OPENAI_API_KEY_ENV_KEY,
   OPENROUTER_API_KEY_ENV_KEY,
   OPENROUTER_BASE_URL,
   OPENROUTER_FALLBACK_MODEL_IDS,
+  OPENWIKI_BASE_URL_ENV_KEY,
   OPENWIKI_MODEL_ID_ENV_KEY,
   OPENWIKI_PROVIDER_ENV_KEY,
   resolveConfiguredProvider,
+  resolveProviderBaseURL,
   type OpenWikiProvider,
 } from "../constants.js";
 import {
@@ -57,13 +61,10 @@ export async function runOpenWikiAgent(
   emitDebug(options, "env=loaded ~/.openwiki/.env");
   emitDebug(options, `env.afterLoad ${formatEnvironmentDebug()}`);
   const provider = resolveConfiguredProvider();
-  const providerConfig = getProviderConfig(provider);
   emitDebug(options, `provider=${provider}`);
-  if (providerConfig.baseURL) {
-    emitDebug(
-      options,
-      `provider.baseUrl=${JSON.stringify(providerConfig.baseURL)}`,
-    );
+  const providerBaseURL = resolveProviderBaseURL(provider);
+  if (providerBaseURL) {
+    emitDebug(options, `provider.baseUrl=${JSON.stringify(providerBaseURL)}`);
   }
   ensureProviderKey(provider);
   emitDebug(options, `credentials=${provider} key present`);
@@ -349,6 +350,10 @@ function isFileNotFoundError(error: unknown): boolean {
 }
 
 function ensureProviderKey(provider: OpenWikiProvider): void {
+  if (isProviderApiKeyOptional(provider)) {
+    return;
+  }
+
   const apiKeyEnvKey = getProviderApiKeyEnvKey(provider);
 
   if (!process.env[apiKeyEnvKey]) {
@@ -397,13 +402,18 @@ async function createModel(provider: OpenWikiProvider, modelId: string) {
     });
   }
 
-  const providerConfig = getProviderConfig(provider);
+  const baseURL = resolveProviderBaseURL(provider);
+  const apiKey =
+    process.env[getProviderApiKeyEnvKey(provider)] ??
+    (isProviderApiKeyOptional(provider)
+      ? LOCAL_PROVIDER_PLACEHOLDER_API_KEY
+      : undefined);
 
   return new ChatOpenAI({
-    apiKey: process.env[getProviderApiKeyEnvKey(provider)],
-    configuration: providerConfig.baseURL
+    apiKey,
+    configuration: baseURL
       ? {
-          baseURL: providerConfig.baseURL,
+          baseURL,
         }
       : undefined,
     model: modelId,
@@ -1264,7 +1274,9 @@ function formatEnvironmentDebug(): string {
     OPENAI_API_KEY_ENV_KEY,
     ANTHROPIC_API_KEY_ENV_KEY,
     OPENROUTER_API_KEY_ENV_KEY,
+    LOCAL_API_KEY_ENV_KEY,
     OPENWIKI_MODEL_ID_ENV_KEY,
+    OPENWIKI_BASE_URL_ENV_KEY,
     "LANGCHAIN_TRACING_V2",
     "LANGCHAIN_PROJECT",
     "LANGCHAIN_ENDPOINT",
@@ -1280,7 +1292,7 @@ function formatDebugValue(key: string, value: string | undefined): string {
     return "unset";
   }
 
-  if (key === "LANGCHAIN_ENDPOINT") {
+  if (key === "LANGCHAIN_ENDPOINT" || key === OPENWIKI_BASE_URL_ENV_KEY) {
     return formatUrlDebugValue(value);
   }
 

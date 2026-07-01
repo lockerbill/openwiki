@@ -5,15 +5,25 @@ export const FIREWORKS_API_KEY_ENV_KEY = "FIREWORKS_API_KEY";
 export const OPENAI_API_KEY_ENV_KEY = "OPENAI_API_KEY";
 export const ANTHROPIC_API_KEY_ENV_KEY = "ANTHROPIC_API_KEY";
 export const OPENROUTER_API_KEY_ENV_KEY = "OPENROUTER_API_KEY";
+export const LOCAL_API_KEY_ENV_KEY = "LOCAL_API_KEY";
 export const OPENWIKI_PROVIDER_ENV_KEY = "OPENWIKI_PROVIDER";
 export const OPENWIKI_MODEL_ID_ENV_KEY = "OPENWIKI_MODEL_ID";
+export const OPENWIKI_BASE_URL_ENV_KEY = "OPENWIKI_BASE_URL";
 export const DEFAULT_PROVIDER = "openrouter";
 export const OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1";
+// Ollama exposes an OpenAI-compatible API at this address by default. Other
+// local servers (LM Studio, llama.cpp, vLLM) use different ports, so this base
+// URL is configurable via OPENWIKI_BASE_URL.
+export const LOCAL_PROVIDER_DEFAULT_BASE_URL = "http://localhost:11434/v1";
+// Local servers usually ignore the API key, so we send a harmless placeholder
+// when the user has not provided LOCAL_API_KEY.
+export const LOCAL_PROVIDER_PLACEHOLDER_API_KEY = "local";
 
 export type OpenWikiProvider =
   | "anthropic"
   | "baseten"
   | "fireworks"
+  | "local"
   | "openai"
   | "openrouter";
 
@@ -26,9 +36,13 @@ export type ProviderModelOption = {
 
 type ProviderConfig = {
   apiKeyEnvKey: string;
+  apiKeyOptional?: boolean;
   baseURL?: string;
+  baseUrlEnvKey?: string;
+  defaultBaseURL?: string;
   label: string;
   modelOptions: ProviderModelOption[];
+  supportsCustomBaseURL?: boolean;
 };
 
 export const SELECTABLE_OPENWIKI_PROVIDERS = [
@@ -37,6 +51,7 @@ export const SELECTABLE_OPENWIKI_PROVIDERS = [
   "fireworks",
   "openai",
   "anthropic",
+  "local",
 ] as const satisfies readonly SelectableOpenWikiProvider[];
 
 export const PROVIDER_CONFIGS: Record<OpenWikiProvider, ProviderConfig> = {
@@ -92,6 +107,19 @@ export const PROVIDER_CONFIGS: Record<OpenWikiProvider, ProviderConfig> = {
       { id: "openai/gpt-5.5", label: "GPT 5.5" },
     ],
   },
+  local: {
+    apiKeyEnvKey: LOCAL_API_KEY_ENV_KEY,
+    apiKeyOptional: true,
+    baseUrlEnvKey: OPENWIKI_BASE_URL_ENV_KEY,
+    defaultBaseURL: LOCAL_PROVIDER_DEFAULT_BASE_URL,
+    label: "Local (OpenAI-compatible)",
+    modelOptions: [
+      { id: "qwen2.5-coder", label: "Qwen2.5 Coder (Ollama)" },
+      { id: "llama3.1", label: "Llama 3.1 (Ollama)" },
+      { id: "gpt-oss", label: "gpt-oss (Ollama)" },
+    ],
+    supportsCustomBaseURL: true,
+  },
 };
 
 export const DEFAULT_MODEL_ID =
@@ -116,6 +144,47 @@ export function getProviderLabel(provider: OpenWikiProvider): string {
 
 export function getProviderApiKeyEnvKey(provider: OpenWikiProvider): string {
   return getProviderConfig(provider).apiKeyEnvKey;
+}
+
+export function isProviderApiKeyOptional(provider: OpenWikiProvider): boolean {
+  return getProviderConfig(provider).apiKeyOptional === true;
+}
+
+export function providerSupportsCustomBaseURL(
+  provider: OpenWikiProvider,
+): boolean {
+  return getProviderConfig(provider).supportsCustomBaseURL === true;
+}
+
+export function getProviderBaseUrlEnvKey(
+  provider: OpenWikiProvider,
+): string | null {
+  return getProviderConfig(provider).baseUrlEnvKey ?? null;
+}
+
+export function getProviderDefaultBaseURL(
+  provider: OpenWikiProvider,
+): string | undefined {
+  const config = getProviderConfig(provider);
+
+  return config.defaultBaseURL ?? config.baseURL;
+}
+
+export function resolveProviderBaseURL(
+  provider: OpenWikiProvider,
+  env: NodeJS.ProcessEnv = process.env,
+): string | undefined {
+  const config = getProviderConfig(provider);
+
+  if (config.baseUrlEnvKey) {
+    const configured = env[config.baseUrlEnvKey]?.trim();
+
+    if (configured) {
+      return configured;
+    }
+  }
+
+  return config.defaultBaseURL ?? config.baseURL;
 }
 
 export function getProviderModelOptions(
@@ -155,6 +224,26 @@ export function resolveConfiguredProvider(
 
 export function normalizeModelId(value: string): string {
   return value.trim();
+}
+
+export function normalizeBaseUrl(value: string): string {
+  return value.trim();
+}
+
+export function isValidBaseUrl(value: string): boolean {
+  const baseUrl = normalizeBaseUrl(value);
+
+  if (baseUrl.length === 0 || baseUrl.length > 200) {
+    return false;
+  }
+
+  try {
+    const url = new URL(baseUrl);
+
+    return url.protocol === "http:" || url.protocol === "https:";
+  } catch {
+    return false;
+  }
 }
 
 export function isValidModelId(value: string): boolean {
